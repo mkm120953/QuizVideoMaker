@@ -235,7 +235,7 @@ class Mp4QuizRenderer(private val context: android.content.Context) {
                     paint.textSize = size * scale
                     paint.typeface = if (bold) Typeface.create("sans-serif", Typeface.BOLD) else Typeface.create("sans-serif", Typeface.NORMAL)
                     paint.textAlign = align
-                    paint.setShadowLayer(5f * scale, 0f, 2f * scale, Color.BLACK)
+                    paint.setShadowLayer(5f * scale, 0f, 2f * scale, GColor.BLACK)
                     canvas.drawText(value, x, y, paint)
                     paint.clearShadowLayer()
                 }
