@@ -1,5 +1,11 @@
 package com.example.quizvideomaker
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayInputStream
+import java.util.zip.ZipInputStream
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -69,6 +75,55 @@ fun QuizMakerScreen() {
     var status by remember { mutableStateOf("Add your questions to get started.") }
     var busy by remember { mutableStateOf(false) }
 
+    var importing by remember { mutableStateOf(false) }
+
+val importLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.OpenDocument()
+) { uri ->
+    if (uri != null) {
+        importing = true
+        scope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    val fileName = uri.lastPathSegment
+                        ?.substringAfterLast('/')
+                        ?.substringAfterLast(':')
+                        ?: ""
+
+                    val extension = fileName.substringAfterLast('.', "").lowercase()
+
+                    val bytes = context.contentResolver
+                        .openInputStream(uri)
+                        ?.use { it.readBytes() }
+                        ?: error("Cannot read selected file")
+
+                    when (extension) {
+                        "csv" -> parseCsvQuestions(bytes)
+                        "xlsx" -> parseXlsxQuestions(bytes)
+                        else -> error("Please select a CSV or XLSX file")
+                    }
+                }
+
+                require(imported.isNotEmpty()) {
+                    "No valid questions found in the file"
+                }
+
+                require(imported.size <= 100) {
+                    "Maximum 100 questions allowed. Found ${imported.size}."
+                }
+
+                questions.clear()
+                questions.addAll(imported)
+
+                status = "${imported.size} questions imported successfully!"
+            } catch (e: Exception) {
+                status = "Import failed: ${e.message ?: "Invalid file"}"
+            } finally {
+                importing = false
+            }
+        }
+    }
+}
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFF55D6BE),
         secondary = Color(0xFFFFC857),
@@ -99,6 +154,53 @@ fun QuizMakerScreen() {
                     FilterChip(selected = theme == "Midnight Blue", onClick = { theme = "Midnight Blue" }, label = { Text("Midnight Blue") })
                 }
                 Text("Hindi + English text is supported using your Android system fonts.", color = Color.LightGray, fontSize = 12.sp)
+                Card(
+    colors = CardDefaults.cardColors(
+        containerColor = Color(0xFF173A42)
+    )
+) {
+    Column(
+        Modifier.padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            "BULK QUESTION IMPORT",
+            color = Color(0xFF55D6BE),
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            "Import up to 100 questions from a CSV or Excel file.",
+            color = Color.White,
+            fontSize = 13.sp
+        )
+
+        Button(
+            onClick = {
+                importLauncher.launch(arrayOf("*/*"))
+            },
+            enabled = !importing && !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (importing) {
+                CircularProgressIndicator(
+                    Modifier.size(18.dp),
+                    strokeWidth = 2.dp
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("IMPORTING...")
+            } else {
+                Text("IMPORT CSV / EXCEL FILE")
+            }
+        }
+
+        Text(
+            "Required columns: Question, Option A, Option B, Option C, Option D, Correct",
+            color = Color.LightGray,
+            fontSize = 11.sp
+        )
+    }
+                }
                 Text("Countdown: ${timer}s", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Slider(value = timer.toFloat(), onValueChange = { timer = it.toInt() }, valueRange = 5f..30f, steps = 24)
                 Text("Answer reveal duration: ${reveal}s", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -377,4 +479,206 @@ class Mp4QuizRenderer(private val context: android.content.Context) {
         if (line.isNotEmpty()) result.add(line)
         return result
     }
+}
+private fun parseCsvQuestions(bytes: ByteArray): List<QuizQuestion> {
+    val content = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+    val rows = mutableListOf<List<String>>()
+    val row = mutableListOf<String>()
+    val cell = StringBuilder()
+    var quoted = false
+    var i = 0
+
+    while (i < content.length) {
+        val ch = content[i]
+
+        when {
+            ch == '"' && quoted && i + 1 < content.length &&
+                content[i + 1] == '"' -> {
+                cell.append('"')
+                i++
+            }
+
+            ch == '"' -> quoted = !quoted
+
+            ch == ',' && !quoted -> {
+                row.add(cell.toString().trim())
+                cell.clear()
+            }
+
+            (ch == '\n' || ch == '\r') && !quoted -> {
+                row.add(cell.toString().trim())
+                cell.clear()
+                if (row.any { it.isNotBlank() }) rows.add(row.toList())
+                row.clear()
+                if (ch == '\r' && i + 1 < content.length &&
+                    content[i + 1] == '\n') i++
+            }
+
+            else -> cell.append(ch)
+        }
+        i++
+    }
+
+    row.add(cell.toString().trim())
+    if (row.any { it.isNotBlank() }) rows.add(row.toList())
+
+    return rowsToQuestions(rows)
+}
+
+private fun parseXlsxQuestions(bytes: ByteArray): List<QuizQuestion> {
+    val entries = mutableMapOf<String, ByteArray>()
+
+    ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+        while (true) {
+            val entry = zip.nextEntry ?: break
+            if (!entry.isDirectory) {
+                entries[entry.name] = zip.readBytes()
+            }
+            zip.closeEntry()
+        }
+    }
+
+    val sharedStrings = mutableListOf<String>()
+    entries["xl/sharedStrings.xml"]?.let { xml ->
+        val parser = Xml.newPullParser()
+        parser.setInput(ByteArrayInputStream(xml), "UTF-8")
+
+        var inString = false
+        val text = StringBuilder()
+
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            when (parser.eventType) {
+                XmlPullParser.START_TAG ->
+                    if (parser.name == "si") {
+                        inString = true
+                        text.clear()
+                    }
+
+                XmlPullParser.TEXT ->
+                    if (inString) text.append(parser.text)
+
+                XmlPullParser.END_TAG ->
+                    if (parser.name == "si") {
+                        sharedStrings.add(text.toString())
+                        inString = false
+                    }
+            }
+        }
+    }
+
+    val sheet = entries["xl/worksheets/sheet1.xml"]
+        ?: error("First worksheet not found in Excel file")
+
+    val parser = Xml.newPullParser()
+    parser.setInput(ByteArrayInputStream(sheet), "UTF-8")
+
+    val rows = mutableListOf<List<String>>()
+    var currentRow = mutableMapOf<Int, String>()
+    var columnIndex = -1
+    var cellType = ""
+    var cellText = StringBuilder()
+    var inCell = false
+
+    while (parser.next() != XmlPullParser.END_DOCUMENT) {
+        when (parser.eventType) {
+            XmlPullParser.START_TAG -> {
+                when (parser.name) {
+                    "row" -> currentRow = mutableMapOf()
+
+                    "c" -> {
+                        val ref = parser.getAttributeValue(null, "r") ?: ""
+                        columnIndex = ref.takeWhile { it.isLetter() }
+                            .uppercase()
+                            .fold(0) { acc, c -> acc * 26 + (c - 'A' + 1) } - 1
+
+                        cellType = parser.getAttributeValue(null, "t") ?: ""
+                        cellText = StringBuilder()
+                        inCell = true
+                    }
+                }
+            }
+
+            XmlPullParser.TEXT -> {
+                if (inCell) cellText.append(parser.text)
+            }
+
+            XmlPullParser.END_TAG -> {
+                when (parser.name) {
+                    "c" -> {
+                        val raw = cellText.toString()
+                        val value = if (cellType == "s") {
+                            sharedStrings.getOrNull(raw.toIntOrNull() ?: -1) ?: ""
+                        } else raw
+
+                        if (columnIndex >= 0) {
+                            currentRow[columnIndex] = value.trim()
+                        }
+                        inCell = false
+                    }
+
+                    "row" -> {
+                        if (currentRow.isNotEmpty()) {
+                            val maxColumn = currentRow.keys.maxOrNull() ?: -1
+                            rows.add((0..maxColumn).map {
+                                currentRow[it] ?: ""
+                            })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return rowsToQuestions(rows)
+}
+
+private fun rowsToQuestions(rows: List<List<String>>): List<QuizQuestion> {
+    require(rows.isNotEmpty()) { "File is empty" }
+
+    val header = rows.first().map { it.trim().lowercase() }
+
+    val expectedHeaders = listOf(
+        "question", "option a", "option b",
+        "option c", "option d", "correct"
+    )
+
+    val hasHeader = expectedHeaders.all { it in header }
+
+    val indexes = if (hasHeader) {
+        expectedHeaders.map { header.indexOf(it) }
+    } else {
+        listOf(0, 1, 2, 3, 4, 5)
+    }
+
+    val dataRows = if (hasHeader) rows.drop(1) else rows
+
+    val result = dataRows.mapNotNull { row ->
+        if (row.all { it.isBlank() }) return@mapNotNull null
+
+        val values = indexes.map { row.getOrElse(it) { "" }.trim() }
+
+        require(values.size == 6 && values.all { it.isNotBlank() }) {
+            "Every question must have a question, four options and a correct answer."
+        }
+
+        val correct = when (values[5].uppercase()) {
+            "A", "1" -> 0
+            "B", "2" -> 1
+            "C", "3" -> 2
+            "D", "4" -> 3
+            else -> error("Invalid correct answer: ${values[5]}")
+        }
+
+        QuizQuestion(
+            question = values[0],
+            options = values.subList(1, 5),
+            correctIndex = correct
+        )
+    }
+
+    require(result.size <= 100) {
+        "Maximum 100 questions allowed."
+    }
+
+    return result
 }
