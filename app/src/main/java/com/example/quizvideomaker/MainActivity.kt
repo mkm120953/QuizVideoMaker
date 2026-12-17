@@ -217,7 +217,11 @@ val importLauncher = rememberLauncherForActivityResult(
                             OutlinedTextField(
                                 value = q.question,
                                 onValueChange = { questions[index] = q.copy(question = it) },
-                                label = { Text("Enter question") }, modifier = Modifier.fillMaxWidth()
+                                label = { Text("Enter question", fontSize = 16.sp) },
+textStyle = androidx.compose.ui.text.TextStyle(
+    fontSize = 18.sp
+),
+modifier = Modifier.fillMaxWidth()
                             )
                             q.options.forEachIndexed { optIndex, option ->
                                 OutlinedTextField(
@@ -227,8 +231,12 @@ val importLauncher = rememberLauncherForActivityResult(
                                         updated[optIndex] = value
                                         questions[index] = q.copy(options = updated)
                                     },
-                                    label = { Text("Option ${'A' + optIndex}") },
-                                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                                    label = { Text("Option ${'A' + optIndex}", fontSize = 16.sp) },
+textStyle = androidx.compose.ui.text.TextStyle(
+    fontSize = 17.sp
+),
+modifier = Modifier.fillMaxWidth(),
+singleLine = true
                                 )
                             }
                             Text("Correct answer", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -345,17 +353,52 @@ class Mp4QuizRenderer(private val context: android.content.Context) {
                 text(title.ifBlank { "QUIZ TIME" }.uppercase().take(38), centerX, height * .105f, 32f, if (botanical) GColor.rgb(126, 245, 170) else GColor.rgb(85, 214, 190), true, Paint.Align.CENTER)
                 text("QUESTION ${qIndex + 1} / ${questions.size}", centerX, height * .17f, 24f, GColor.LTGRAY, true, Paint.Align.CENTER)
 
-                val questionLines = wrapText(q.question, paint, width * .82f, 43f * scale)
-                var y = height * .29f
-                questionLines.take(4).forEach {
-                    text(it, centerX, y, 43f, GColor.WHITE, true, Paint.Align.CENTER)
-                    y += 55f * scale
-                }
+                
+// Automatically adjust question font size to fit the available space
+var questionFont = 43f
+var questionLines: List<String>
+
+while (true) {
+    questionLines = wrapText(
+        q.question,
+        paint,
+        width * .86f,
+        questionFont * scale
+    )
+
+    val lineHeight = questionFont * scale * 1.18f
+    val availableHeight = height * .225f
+
+    if (questionLines.size * lineHeight <= availableHeight ||
+        questionFont <= 14f) {
+        break
+    }
+
+    questionFont -= 1f
+}
+
+// Move question higher and display all wrapped lines
+var y = height * .185f
+
+questionLines.forEach { line ->
+    text(
+        line,
+        centerX,
+        y,
+        questionFont,
+        GColor.WHITE,
+        true,
+        Paint.Align.CENTER
+    )
+
+    y += questionFont * scale * 1.18f
+}
+
 
                 val cardW = width * .82f
-                val cardH = height * .092f
-                val gap = height * .022f
-                val startY = height * .49f
+                val cardH = height * .082f
+                val gap = height * .018f
+                val startY = height * .45f
                 q.options.forEachIndexed { i, option ->
                     val top = startY + i * (cardH + gap)
                     val correct = isReveal && i == q.correctIndex
