@@ -148,11 +148,29 @@ val importLauncher = rememberLauncherForActivityResult(
                     FilterChip(selected = ratio == "9:16", onClick = { ratio = "9:16" }, label = { Text("9:16 Shorts") })
                     FilterChip(selected = ratio == "16:9", onClick = { ratio = "16:9" }, label = { Text("16:9 Landscape") })
                 }
-                Text("Video theme", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = theme == "Botanical Green", onClick = { theme = "Botanical Green" }, label = { Text("Botanical Green") })
-                    FilterChip(selected = theme == "Midnight Blue", onClick = { theme = "Midnight Blue" }, label = { Text("Midnight Blue") })
-                }
+                Text("Video Background Theme", color = Color.White,
+    fontWeight = FontWeight.SemiBold)
+
+val themes = listOf(
+    "Botanical Green",
+    "Midnight Blue",
+    "Royal Purple",
+    "Sunset Orange",
+    "Rose Pink",
+    "Ocean Teal"
+)
+
+themes.chunked(2).forEach { themeRow ->
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        themeRow.forEach { item ->
+            FilterChip(
+                selected = theme == item,
+                onClick = { theme = item },
+                label = { Text(item) }
+            )
+        }
+    }
+}
                 Text("Hindi + English text is supported using your Android system fonts.", color = Color.LightGray, fontSize = 12.sp)
                 Card(
     colors = CardDefaults.cardColors(
@@ -332,8 +350,55 @@ class Mp4QuizRenderer(private val context: android.content.Context) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
             fun drawFrame(q: QuizQuestion, qIndex: Int, elapsed: Int, isReveal: Boolean) {
-                val botanical = theme == "Botanical Green"
-                canvas.drawColor(if (botanical) GColor.rgb(5, 25, 24) else GColor.rgb(7, 19, 39))
+                val palette = when (theme) {
+    "Botanical Green" -> intArrayOf(
+        GColor.rgb(8, 62, 48),
+        GColor.rgb(13, 39, 49),
+        GColor.rgb(5, 25, 24)
+    )
+
+    "Midnight Blue" -> intArrayOf(
+        GColor.rgb(12, 38, 72),
+        GColor.rgb(18, 28, 57),
+        GColor.rgb(8, 19, 38)
+    )
+
+    "Royal Purple" -> intArrayOf(
+        GColor.rgb(72, 30, 110),
+        GColor.rgb(42, 22, 75),
+        GColor.rgb(20, 12, 42)
+    )
+
+    "Sunset Orange" -> intArrayOf(
+        GColor.rgb(150, 65, 35),
+        GColor.rgb(90, 35, 35),
+        GColor.rgb(35, 15, 30)
+    )
+
+    "Rose Pink" -> intArrayOf(
+        GColor.rgb(120, 35, 75),
+        GColor.rgb(70, 25, 55),
+        GColor.rgb(30, 12, 35)
+    )
+
+    else -> intArrayOf(
+        GColor.rgb(6, 76, 91),
+        GColor.rgb(8, 45, 65),
+        GColor.rgb(5, 22, 40)
+    )
+}
+
+canvas.drawColor(palette[2])
+
+paint.shader = LinearGradient(
+    0f, 0f,
+    width.toFloat(), height.toFloat(),
+    palette,
+    null,
+    Shader.TileMode.CLAMP
+)
+canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+paint.shader = null
                 paint.shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
                     if (botanical) intArrayOf(GColor.rgb(8, 62, 48), GColor.rgb(13, 39, 49), GColor.rgb(5, 25, 24)) else intArrayOf(GColor.rgb(12, 38, 72), GColor.rgb(18, 28, 57), GColor.rgb(8, 19, 38)),
                     null, Shader.TileMode.CLAMP)
@@ -351,8 +416,15 @@ class Mp4QuizRenderer(private val context: android.content.Context) {
                 }
                 val centerX = width / 2f
                 text(title.ifBlank { "QUIZ TIME" }.uppercase().take(38), centerX, height * .105f, 32f, if (botanical) GColor.rgb(126, 245, 170) else GColor.rgb(85, 214, 190), true, Paint.Align.CENTER)
-                text("QUESTION ${qIndex + 1} / ${questions.size}", centerX, height * .17f, 24f, GColor.LTGRAY, true, Paint.Align.CENTER)
-
+                text(
+    "QUESTION ${qIndex + 1} / ${questions.size}",
+    centerX,
+    height * .15f,
+    24f,
+    GColor.LTGRAY,
+    true,
+    Paint.Align.CENTER
+)
                 
 // Automatically adjust question font size to fit the available space
 var questionFont = 43f
@@ -378,7 +450,7 @@ while (true) {
 }
 
 // Move question higher and display all wrapped lines
-var y = height * .185f
+var y = height * .235f
 
 questionLines.forEach { line ->
     text(
