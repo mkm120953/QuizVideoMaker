@@ -350,43 +350,67 @@ class Mp4QuizRenderer(private val context: android.content.Context) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
             fun drawFrame(q: QuizQuestion, qIndex: Int, elapsed: Int, isReveal: Boolean) {
-                val botanical = theme == "Botanical Green" {
-    "Botanical Green" -> intArrayOf(
-        GColor.rgb(8, 62, 48),
-        GColor.rgb(13, 39, 49),
-        GColor.rgb(5, 25, 24)
+               
+fun drawFrame(q: QuizQuestion, qIndex: Int, elapsed: Int, isReveal: Boolean) {
+
+    val botanical = theme == "Botanical Green"
+
+    val palette = when (theme) {
+        "Botanical Green" -> intArrayOf(
+            GColor.rgb(8, 62, 48),
+            GColor.rgb(13, 39, 49),
+            GColor.rgb(5, 25, 24)
+        )
+
+        "Midnight Blue" -> intArrayOf(
+            GColor.rgb(12, 38, 72),
+            GColor.rgb(18, 28, 57),
+            GColor.rgb(8, 19, 38)
+        )
+
+        "Royal Purple" -> intArrayOf(
+            GColor.rgb(72, 30, 110),
+            GColor.rgb(42, 22, 75),
+            GColor.rgb(20, 12, 42)
+        )
+
+        "Sunset Orange" -> intArrayOf(
+            GColor.rgb(150, 65, 35),
+            GColor.rgb(90, 35, 35),
+            GColor.rgb(35, 15, 30)
+        )
+
+        "Rose Pink" -> intArrayOf(
+            GColor.rgb(120, 35, 75),
+            GColor.rgb(70, 25, 55),
+            GColor.rgb(30, 12, 35)
+        )
+
+        else -> intArrayOf(
+            GColor.rgb(6, 76, 91),
+            GColor.rgb(8, 45, 65),
+            GColor.rgb(5, 22, 40)
+        )
+    }
+
+    canvas.drawColor(palette[2])
+
+    paint.shader = LinearGradient(
+        0f, 0f,
+        width.toFloat(), height.toFloat(),
+        palette,
+        null,
+        Shader.TileMode.CLAMP
     )
 
-    "Midnight Blue" -> intArrayOf(
-        GColor.rgb(12, 38, 72),
-        GColor.rgb(18, 28, 57),
-        GColor.rgb(8, 19, 38)
+    canvas.drawRect(
+        0f, 0f,
+        width.toFloat(), height.toFloat(),
+        paint
     )
 
-    "Royal Purple" -> intArrayOf(
-        GColor.rgb(72, 30, 110),
-        GColor.rgb(42, 22, 75),
-        GColor.rgb(20, 12, 42)
-    )
+    paint.shader = null
 
-    "Sunset Orange" -> intArrayOf(
-        GColor.rgb(150, 65, 35),
-        GColor.rgb(90, 35, 35),
-        GColor.rgb(35, 15, 30)
-    )
-
-    "Rose Pink" -> intArrayOf(
-        GColor.rgb(120, 35, 75),
-        GColor.rgb(70, 25, 55),
-        GColor.rgb(30, 12, 35)
-    )
-
-    else -> intArrayOf(
-        GColor.rgb(6, 76, 91),
-        GColor.rgb(8, 45, 65),
-        GColor.rgb(5, 22, 40)
-    )
-}
 
 canvas.drawColor(palette[2])
 
