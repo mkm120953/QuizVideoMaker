@@ -506,28 +506,271 @@ questionLines.forEach { line ->
                     paint.color = if (correct) GColor.rgb(94, 255, 174) else GColor.rgb(74, 105, 139)
                     canvas.drawRoundRect(width / 2f - cardW / 2f, top, width / 2f + cardW / 2f, top + cardH,
                         22f * scale, 22f * scale, paint)
-                    paint.style = Paint.Style.FILL
-                    val label = "${'A' + i}. ${option}"
-                    text(label.take(58), width / 2f - cardW / 2f + 28f * scale, top + cardH * .63f,
-                        29f, if (correct) GColor.WHITE else GColor.rgb(235, 242, 250), correct)
-                    if (correct) text("✓", width / 2f + cardW / 2f - 45f * scale, top + cardH * .66f, 34f, GColor.WHITE, true, Paint.Align.CENTER)
-                }
+fun drawFrame(q: QuizQuestion, qIndex: Int, elapsed: Int, isReveal: Boolean) {
 
-                if (isReveal) {
-                    text("CORRECT ANSWER", centerX, height * .94f, 27f, GColor.rgb(94, 255, 174), true, Paint.Align.CENTER)
-                } else {
-                    val remaining = max(0, timerSeconds - elapsed)
-                    val ringRadius = 42f * scale
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 7f * scale
-                    paint.color = GColor.argb(90, 255, 255, 255)
-                    canvas.drawCircle(centerX, height * .91f, ringRadius, paint)
-                    paint.color = GColor.rgb(255, 200, 87)
-                    canvas.drawArc(centerX - ringRadius, height * .91f - ringRadius, centerX + ringRadius, height * .91f + ringRadius, -90f, 360f * (remaining.toFloat() / timerSeconds.coerceAtLeast(1)), false, paint)
-                    paint.style = Paint.Style.FILL
-                    text(remaining.toString(), centerX, height * .94f, 48f, GColor.rgb(255, 200, 87), true, Paint.Align.CENTER)
-                }
-            }
+    val botanical = theme == "Botanical Green"
+
+    val palette = when (theme) {
+        "Botanical Green" -> intArrayOf(
+            GColor.rgb(8, 62, 48),
+            GColor.rgb(13, 39, 49),
+            GColor.rgb(5, 25, 24)
+        )
+        "Midnight Blue" -> intArrayOf(
+            GColor.rgb(12, 38, 72),
+            GColor.rgb(18, 28, 57),
+            GColor.rgb(8, 19, 38)
+        )
+        "Royal Purple" -> intArrayOf(
+            GColor.rgb(72, 30, 110),
+            GColor.rgb(42, 22, 75),
+            GColor.rgb(20, 12, 42)
+        )
+        "Sunset Orange" -> intArrayOf(
+            GColor.rgb(150, 65, 35),
+            GColor.rgb(90, 35, 35),
+            GColor.rgb(35, 15, 30)
+        )
+        "Rose Pink" -> intArrayOf(
+            GColor.rgb(120, 35, 75),
+            GColor.rgb(70, 25, 55),
+            GColor.rgb(30, 12, 35)
+        )
+        else -> intArrayOf(
+            GColor.rgb(6, 76, 91),
+            GColor.rgb(8, 45, 65),
+            GColor.rgb(5, 22, 40)
+        )
+    }
+
+    canvas.drawColor(palette[2])
+
+    paint.shader = LinearGradient(
+        0f, 0f,
+        width.toFloat(), height.toFloat(),
+        palette,
+        null,
+        Shader.TileMode.CLAMP
+    )
+
+    canvas.drawRect(
+        0f, 0f,
+        width.toFloat(), height.toFloat(),
+        paint
+    )
+    paint.shader = null
+
+    val scale = width / 1080f
+
+    fun text(
+        value: String,
+        x: Float,
+        y: Float,
+        size: Float,
+        color: Int,
+        bold: Boolean = false,
+        align: Paint.Align = Paint.Align.LEFT
+    ) {
+        paint.color = color
+        paint.textSize = size * scale
+        paint.typeface = if (bold)
+            Typeface.create("sans-serif", Typeface.BOLD)
+        else
+            Typeface.create("sans-serif", Typeface.NORMAL)
+
+        paint.textAlign = align
+        paint.setShadowLayer(5f * scale, 0f, 2f * scale, GColor.BLACK)
+        canvas.drawText(value, x, y, paint)
+        paint.clearShadowLayer()
+    }
+
+    val centerX = width / 2f
+
+    text(
+        title.ifBlank { "QUIZ TIME" }.uppercase().take(38),
+        centerX,
+        height * .105f,
+        32f,
+        if (botanical) GColor.rgb(126, 245, 170)
+        else GColor.rgb(85, 214, 190),
+        true,
+        Paint.Align.CENTER
+    )
+
+    text(
+        "QUESTION ${qIndex + 1} / ${questions.size}",
+        centerX,
+        height * .15f,
+        24f,
+        GColor.LTGRAY,
+        true,
+        Paint.Align.CENTER
+    )
+
+    var questionFont = 43f
+    var questionLines: List<String>
+
+    while (true) {
+        questionLines = wrapText(
+            q.question,
+            paint,
+            width * .86f,
+            questionFont * scale
+        )
+
+        val lineHeight = questionFont * scale * 1.18f
+        val availableHeight = height * .225f
+
+        if (
+            questionLines.size * lineHeight <= availableHeight ||
+            questionFont <= 14f
+        ) {
+            break
+        }
+
+        questionFont -= 1f
+    }
+
+    var y = height * .235f
+
+    questionLines.forEach { line ->
+        text(
+            line,
+            centerX,
+            y,
+            questionFont,
+            GColor.WHITE,
+            true,
+            Paint.Align.CENTER
+        )
+        y += questionFont * scale * 1.18f
+    }
+
+    val cardW = width * .82f
+    val cardH = height * .082f
+    val gap = height * .018f
+    val startY = height * .45f
+
+    q.options.forEachIndexed { i, option ->
+
+        val top = startY + i * (cardH + gap)
+        val correct = isReveal && i == q.correctIndex
+
+        paint.color = if (correct)
+            GColor.rgb(20, 135, 91)
+        else if (botanical)
+            GColor.rgb(20, 65, 58)
+        else
+            GColor.rgb(25, 48, 77)
+
+        canvas.drawRoundRect(
+            width / 2f - cardW / 2f,
+            top,
+            width / 2f + cardW / 2f,
+            top + cardH,
+            22f * scale,
+            22f * scale,
+            paint
+        )
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = if (correct) 5f * scale else 2f * scale
+        paint.color = if (correct)
+            GColor.rgb(94, 255, 174)
+        else
+            GColor.rgb(74, 105, 139)
+
+        canvas.drawRoundRect(
+            width / 2f - cardW / 2f,
+            top,
+            width / 2f + cardW / 2f,
+            top + cardH,
+            22f * scale,
+            22f * scale,
+            paint
+        )
+
+        paint.style = Paint.Style.FILL
+
+        val label = "${'A' + i}. $option"
+
+        text(
+            label.take(58),
+            width / 2f - cardW / 2f + 28f * scale,
+            top + cardH * .63f,
+            29f,
+            if (correct) GColor.WHITE
+            else GColor.rgb(235, 242, 250),
+            correct
+        )
+
+        if (correct) {
+            text(
+                "✓",
+                width / 2f + cardW / 2f - 45f * scale,
+                top + cardH * .66f,
+                34f,
+                GColor.WHITE,
+                true,
+                Paint.Align.CENTER
+            )
+        }
+    }
+
+    if (isReveal) {
+        text(
+            "CORRECT ANSWER",
+            centerX,
+            height * .94f,
+            27f,
+            GColor.rgb(94, 255, 174),
+            true,
+            Paint.Align.CENTER
+        )
+    } else {
+        val remaining = max(0, timerSeconds - elapsed)
+        val ringRadius = 42f * scale
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 7f * scale
+        paint.color = GColor.argb(90, 255, 255, 255)
+
+        canvas.drawCircle(
+            centerX,
+            height * .91f,
+            ringRadius,
+            paint
+        )
+
+        paint.color = GColor.rgb(255, 200, 87)
+
+        canvas.drawArc(
+            centerX - ringRadius,
+            height * .91f - ringRadius,
+            centerX + ringRadius,
+            height * .91f + ringRadius,
+            -90f,
+            360f * (
+                remaining.toFloat() /
+                timerSeconds.coerceAtLeast(1)
+            ),
+            false,
+            paint
+        )
+
+        paint.style = Paint.Style.FILL
+
+        text(
+            remaining.toString(),
+            centerX,
+            height * .94f,
+            48f,
+            GColor.rgb(255, 200, 87),
+            true,
+            Paint.Align.CENTER
+        )
+    }
+}
 
             val surfaceCanvas = inputSurface.lockCanvas(null)
             // Frames are submitted one at a time below; use a reusable bitmap-backed drawing canvas.
