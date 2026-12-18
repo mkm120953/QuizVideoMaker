@@ -844,7 +844,12 @@ fun drawFrame(q: QuizQuestion, qIndex: Int, elapsed: Int, isReveal: Boolean) {
         return uri
     }
 
-    private fun wrapText(value: String, paint: Paint, maxWidth: Float, textSize: Float): List<String> {
+    private fun wrapText(
+        value: String,
+        paint: Paint,
+        maxWidth: Float,
+        textSize: Float
+    ): List<String> {
         paint.textSize = textSize
         paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
         val result = mutableListOf<String>()
