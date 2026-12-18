@@ -350,8 +350,6 @@ class Mp4QuizRenderer(private val context: android.content.Context) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
             fun drawFrame(q: QuizQuestion, qIndex: Int, elapsed: Int, isReveal: Boolean) {
-               
-fun drawFrame(q: QuizQuestion, qIndex: Int, elapsed: Int, isReveal: Boolean) {
 
     val botanical = theme == "Botanical Green"
 
